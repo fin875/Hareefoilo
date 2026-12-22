@@ -1,0 +1,43 @@
+name: Unpack ZIP into repo
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: 'พาธไฟล์ zip ใน repo'
+        required: true
+        default: 'Hareefoilo-l-fixed.zip'
+      strip_top_folder:
+        description: 'ตัดโฟลเดอร์ชั้นนอกสุดออกไหม (true/false)'
+        required: true
+        default: 'true'
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          ZIP_FILE="${{ inputs.zip_path }}"
+          test -f "$ZIP_FILE"
+          rm -rf /tmp/unzip_out && mkdir -p /tmp/unzip_out
+          unzip -q "$ZIP_FILE" -d /tmp/unzip_out
+          SRC="/tmp/unzip_out"
+          if [ "${{ inputs.strip_top_folder }}" = "true" ]; then
+            COUNT=$(find "$SRC" -mindepth 1 -maxdepth 1 | wc -l)
+            if [ "$COUNT" -eq 1 ] && [ -d "$(find "$SRC" -mindepth 1 -maxdepth 1)" ]; then
+              SRC="$(find "$SRC" -mindepth 1 -maxdepth 1)"
+            fi
+          fi
+          find . -maxdepth 1 ! -name '.git' ! -name '.github' ! -name "$ZIP_FILE" -exec rm -rf {} +
+          cp -R "$SRC"/. .
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Unpack ${{ inputs.zip_path }}"
+          git push
